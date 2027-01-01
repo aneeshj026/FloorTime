@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FloorTime Remote</title>
+  <script src="peer.js"></script>
+  <style>
+    *{box-sizing:border-box}
+    body{font:16px system-ui,sans-serif;color:white;background:#111;text-align:center;margin:auto;max-width:680px;padding:12px 14px max(12px,env(safe-area-inset-bottom))}
+    h2{margin:6px 0;font-size:23px}
+    input,button{font:600 clamp(16px,4.6vw,20px) system-ui;border:0;border-radius:12px;padding:10px 2px;min-width:0;min-height:52px;text-align:center;touch-action:manipulation}
+    button{cursor:pointer;background:#374151;color:white}
+    button:active{filter:brightness(1.45)}
+    button:disabled{opacity:.5}
+    .green{background:#15803d}.red{background:#c82424}#conn-btn{background:#1d4ed8}
+    a{color:#93c5fd;display:inline-block;padding:12px}
+    #status,#slide-state{color:#cbd5e1;font-size:14px;margin:8px 0}
+    #live-clock{font-size:clamp(42px,12vw,60px);font-weight:700;font-variant-numeric:tabular-nums;background:#1f2937;border-radius:14px;padding:6px}
+    #controls{display:none}
+    .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+    p{margin:0}
+    @media(orientation:landscape) and (max-height:500px){body{max-width:980px}#controls .grid{grid-template-columns:repeat(4,minmax(0,1fr))}h2{font-size:18px}#live-clock{font-size:32px}}
+  </style>
+</head>
+<body>
+  <h2>FloorTime Remote</h2>
+  <small>By AJ · <a style="padding:0" href="https://github.com/aneeshj026/FloorTime" target="_blank" rel="noopener">GitHub</a></small>
+  <div id="status">Initializing...</div>
+
+  <div id="connect-box">
+    <p id="recent"></p><small>Press R on the laptop to see the room code.</small>
+    <div class="grid"><input id="code" aria-label="Room code" inputmode="numeric" maxlength="6" placeholder="6-digit code">
+    <button id="conn-btn" onclick="startConnection()" disabled>Loading...</button></div>
+  <p><a href="presentation.html" target="_blank">Open presentation on this device</a></p></div>
+
+  <div id="controls">
+    <div class="grid">
+    <button class="green" onclick="send({action:'start'})">Start</button>
+    <button class="red" onclick="send({action:'pause'})">Pause</button>
+
+    <!-- +1 / -1 Minute -->
+    <button class="gray" onclick="send({action:'add', delta:60})">+1 Min</button>
+    <button class="gray" onclick="send({action:'add', delta:-60})">-1 Min</button>
+
+    <button onclick="send({action:'reset',seconds:120})">Reset 2m</button>
+    <button onclick="send({action:'reset',seconds:300})">Reset 5m</button>
+    <button onclick="send({action:'reset',seconds:600})">Reset 10m</button>
+    <button class="gray" onclick="send({action:'toggle'})">Show / Hide</button></div>
+        <div id="live-clock">--:--</div>
+    <div id="slide-state">Waiting for slide sync...</div>
+
+    <p><a href="" onclick="sessionStorage.removeItem('lastRoom');location.reload();return false">Change room</a></p>
+  </div>
+
+  <script>
+    let peer = null;
+    let conn = null;
+    let savedCode = sessionStorage.getItem('lastRoom') || '';
+    let wakeLock = null;
+    let lastAckTime = 0;
+
+    const statusEl = document.getElementById('status');
+    const connBtn = document.getElementById('conn-btn');
+    const liveClock = document.getElementById('live-clock');
+    const slideState = document.getElementById('slide-state');
+
+    async function keepScreenAwake() {
+      try {
+        if ('wakeLock' in navigator && !wakeLock) {
+          wakeLock = await navigator.wakeLock.request('screen');
+          wakeLock.addEventListener('release', () => { wakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+
+    let remembered='';
+    try{
+      const last=JSON.parse(localStorage.getItem('recentMeeting'));
+      if(last && Date.now()<last.until && /^\d{6}$/.test(last.room)){
+        remembered=last.room;
+        document.getElementById('recent').textContent='Last room · '+remembered;
+        document.getElementById('code').value=remembered;
+      }
+    }catch{}
+    let next=0, deadline=0, ready=false;
+    const buttons=document.querySelectorAll('#controls button');
+    function waiting(){
+      ready=false;
+      buttons.forEach(b=>b.disabled=true);
+      statusEl.style.color='#facc15';
+      statusEl.textContent=savedCode?'Reconnecting to '+savedCode+'…':'Connecting…';
+      liveClock.textContent='--:--';
+      slideState.textContent='Waiting for display';
+    }
+    function reset(){
+      waiting();
+      const old=conn;conn=null;old?.close();
+      next=Date.now()+1500;
+    }
+    function initPeer(){
+      const old=peer;peer=null;old?.destroy();
+      const p=peer=new Peer();
+      deadline=Date.now()+12000;
+      p.on('open',()=>{
+        if(peer!==p)return;
+        connBtn.disabled=false;connBtn.textContent='Connect';
+        if(!savedCode)statusEl.textContent='Ready. Enter 6-digit code.';
+        else if(!conn)dial();
+      });
+      p.on('error',()=>{if(p===peer&&!ready)reset()});
+    }
+    function startConnection(){
+      const code=document.getElementById('code').value.trim();
+      if(!/^[0-9]{6}$/.test(code))return;
+      savedCode=code;keepScreenAwake();reset();next=0;poll();
+    }
+    function dial(){
+      waiting();
+      deadline=Date.now()+12000;
+      const c=conn=peer.connect('floortime-aj-v1-'+savedCode,{reliable:true,metadata:{client}});
+      if(!c)return reset();
+      const fail=()=>{if(c===conn)reset()};
+      c.on('close',fail);c.on('error',fail);
+      c.on('open',()=>{if(c===conn)c.send({action:'ping'})});
+      c.on('data',msg=>{
+        if(c!==conn||msg?.type!=='state')return;
+        if(!ready){
+          sessionStorage.setItem('lastRoom',savedCode);
+          try{localStorage.setItem('recentMeeting',JSON.stringify({room:savedCode,until:Date.now()+12*3600000}))}catch{}
+        }
+        ready=true;lastAckTime=Date.now();
+        buttons.forEach(b=>b.disabled=false);
+        document.getElementById('connect-box').style.display='none';
+        document.getElementById('controls').style.display='block';
+        statusEl.style.color='#4ade80';statusEl.textContent='Connected · Room '+savedCode;
+        liveClock.textContent=msg.text;
+        slideState.textContent=(msg.running?'RUNNING':'PAUSED')+' • '+(msg.visible?'VISIBLE':'HIDDEN');
+      });
+    }
+    const client=sessionStorage.client ||= crypto.randomUUID();
+    function poll(){
+      const now=Date.now();
+      if(conn){
+        if(ready && conn.open && now-lastAckTime<8000){conn.send({action:'ping'});return}
+        if(!ready && now<deadline)return;
+        reset();next=0;
+      }
+      if(now<next)return;
+      if(peer.destroyed||peer.disconnected||(!peer.open&&now>=deadline))initPeer();
+      else if(peer.open&&savedCode)dial();
+    }
+    function send(payload){
+      keepScreenAwake();
+      if(ready&&conn?.open&&Date.now()-lastAckTime<8000)conn.send(payload);
+      else poll();
+    }
+    function resume(){next=0;keepScreenAwake();poll()}
+    window.addEventListener('online',resume);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)resume()});
+    setInterval(poll,2000);
+    initPeer();
+  </script></body></html>
