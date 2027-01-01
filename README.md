@@ -30,12 +30,21 @@ The laptop keeps the finish time and sends the current state to the remote. If t
 
 The two HTML pages use [PeerJS](https://peerjs.com/) to establish a WebRTC data channel. PeerJS Cloud handles signalling. A TURN relay may carry encrypted traffic when a direct connection fails. Internet access is needed for pairing, even on one laptop. GitHub Pages serves the application files.
 
+## Disclaimer
+
+FloorTime is a personal project by AJ. It does not represent any employer or institution, and no institutional endorsement is implied.
+
+FloorTime is provided free of charge, as is and without warranty under the [MIT licence](LICENSE). Timing accuracy, availability and uninterrupted connectivity are not guaranteed. Use it for ordinary meetings and presentations. Do not rely on it for safety-critical or mission-critical decisions. If a missed cue would matter, keep a backup timer.
+
+Before use, decide whether FloorTime suits your event and complies with applicable laws and your organisation’s policies on external services and data handling.
+
 ## Privacy and troubleshooting
 
 - FloorTime accepts one active remote. Close any previous controller, wait 20 seconds and press **R** to check the room code before reconnecting. Keep the code private. It is a pairing aid, not strong authentication.
 - If the pages load but pairing stalls, the network may restrict WebRTC or signalling. Test both devices on an approved network. A successful same-laptop test does not guarantee phone connectivity.
 - The app reads your slide locally. It does not send the image to the remote or upload it to the repository. The browser may retain it in local storage. On a shared computer, press **I** and choose **White background** when finished.
-- The remote remembers the last room for up to 12 hours for convenience. The signalling service can see connection metadata, including peer IDs and network addresses.
+- The remote stores the last room code locally and offers it for 12 hours. The stored record may remain after that period. Clear site data on shared devices after use.
+- GitHub Pages serves the files. PeerJS Cloud helps connect the devices and can see the room identifier and network addresses. Connection services may also see IP addresses and traffic timing. The encrypted WebRTC channel carries timer commands and status updates.
 
 ## Run from source
 
