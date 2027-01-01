@@ -21,14 +21,11 @@
     p{margin:0}
     @media(orientation:landscape) and (max-height:500px){body{max-width:980px}#controls .grid{grid-template-columns:repeat(4,minmax(0,1fr))}h2{font-size:18px}#live-clock{font-size:32px}}
     footer{margin:10px auto 0;max-width:34rem;color:#b7c0cf;font-size:13px;line-height:1.5}
-    footer summary{cursor:pointer;color:#93c5fd;padding:10px}
-    footer details p{text-align:left;margin:0 0 10px}
     footer a{padding:0;text-decoration:underline}
   </style>
 </head>
 <body>
   <h2>FloorTime Remote</h2>
-  <small>By AJ · <a style="padding:0" href="https://github.com/aneeshj026/FloorTime" target="_blank" rel="noopener">GitHub</a></small>
   <div id="status">Initializing...</div>
 
   <div id="connect-box">
@@ -56,16 +53,7 @@
     <p><a href="" onclick="sessionStorage.removeItem('lastRoom');location.reload();return false">Change room</a></p>
   </div>
 
-  <footer>
-    <p>Personal project by AJ · Provided as is, without warranty.</p>
-    <details>
-      <summary>Privacy and disclaimer</summary>
-      <p>FloorTime is for everyday meetings. Do not rely on it for safety-critical or mission-critical timing. No employer or institution is represented.</p>
-      <p>PeerJS Cloud helps pair devices and can see the room ID and network addresses. Keep the code private. Timer commands and updates travel over encrypted WebRTC.</p>
-      <p>Slides stay in the presentation browser. Press I and choose White background to remove a saved slide. The remote offers the last room code for 12 hours. Clear site data after using a shared device.</p>
-      <p>Check your organisation’s policies before use. <a href="https://github.com/aneeshj026/FloorTime#disclaimer" target="_blank" rel="noopener">Full notice</a> · <a href="https://github.com/aneeshj026/FloorTime/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a></p>
-    </details>
-  </footer>
+  <footer>Personal project · <a href="https://github.com/aneeshj026/FloorTime" target="_blank" rel="noopener">GitHub</a> · Provided as is.</footer>
 
   <script>
     let peer = null;
