@@ -56,6 +56,10 @@ python -m http.server 8000 --bind 127.0.0.1
 
 Open [the remote](http://localhost:8000/) and [the presentation](http://localhost:8000/presentation.html) in separate tabs on that computer. No build step or package installation is required. For use on separate devices, serve the files over HTTPS.
 
+## Development
+
+AJ conceived, designed and developed FloorTime with assistance from generative AI tools for coding, debugging and documentation.
+
 ## Credits and licence
 
 FloorTime by [AJ](https://github.com/aneeshj026) is released under the [MIT licence](LICENSE). The bundled [PeerJS 1.5.5](peer.js) library includes its own MIT licence and copyright notice for Michelle Bu and Eric Zhang.
